@@ -1,0 +1,7 @@
+# Store text files with Unix (LF) line endings and check them out as LF on every OS,
+# so ./domainscope.py works on Linux/macOS (no "python3\r: No such file" errors).
+* text=auto eol=lf
+
+*.py text eol=lf
+*.md text eol=lf
+*.yml text eol=lf
