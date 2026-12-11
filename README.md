@@ -173,7 +173,7 @@ python -m unittest discover -s tests     # fast offline tests
 python tests/check_sites.py              # live: verifies every username-site rule still works
 ```
 
-GitHub Actions runs the tests on Linux, Windows and macOS (Python 3.9 and 3.13) on every push. Every Monday it also re-checks all username-site rules, so a site that changes its pages gets flagged.
+GitHub Actions runs the tests on Linux, Windows and macOS (Python 3.10 and 3.13, plus 3.9 on Windows) on every push. Every Monday it also re-checks all username-site rules, so a site that changes its pages gets flagged.
 
 ## Roadmap
 
