@@ -43,6 +43,25 @@ python domainscope.py example.com -j                   # JSON to stdout
 python domainscope.py example.com -o results.json      # save JSON
 ```
 
+### Username footprint
+
+Check which of 26 sites (GitHub, GitLab, Docker Hub, Hugging Face, Kaggle, Steam, Telegram, Mastodon, Bluesky, Hacker News, Wikipedia and more) have a profile with a given username:
+
+```bash
+python domainscope.py -u yourname
+python domainscope.py -u yourname -j      # JSON
+```
+
+```
+== username footprint: Saintp3ter ==
+  checked 26 sites, found on 2
+
+  [+] GitHub                       https://github.com/Saintp3ter
+  [+] Replit                       https://replit.com/@Saintp3ter
+```
+
+Useful for auditing your own online footprint, protecting a brand handle, or picking a username that's free everywhere. It only reports whether a profile **exists** and links to it: it does not scrape profile content or collect personal data. A match means the name is taken on that site, not that it belongs to the same person. Sites that block automated checks are reported as "could not check" rather than guessed. Each site's check was verified against a known existing account and a random non-existent one.
+
 ### Example output
 
 ```

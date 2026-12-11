@@ -32,7 +32,7 @@ try:  # optional: use the OS certificate store (fixes TLS errors on some Windows
 except ImportError:
     pass
 
-__version__ = "0.2.0"
+__version__ = "0.3.0"
 
 UA = f"domainscope/{__version__}"
 TIMEOUT = 20
@@ -237,15 +237,48 @@ def run(domain: str, modules: list[str]) -> dict:
         return dict(pool.map(go, modules))
 
 
+def run_username(args) -> int:
+    from usernames import username_footprint
+
+    try:
+        results = username_footprint(args.username)
+    except ValueError as e:
+        print(f"error: {e}", file=sys.stderr)
+        return 2
+    payload = {"username": args.username, "results": results}
+    if args.output:
+        with open(args.output, "w", encoding="utf-8") as f:
+            json.dump(payload, f, indent=2)
+    if args.json:
+        print(json.dumps(payload, indent=2))
+        return 0
+    found = [r for r in results if r["status"] == "found"]
+    print(c(f"\n== username footprint: {args.username} ==", "1;36"))
+    print(f"  checked {len(results)} sites, found on {len(found)}\n")
+    for r in results:
+        if r["status"] == "found":
+            print(c(f"  [+] {r['site']:28} {r['url']}", "32"))
+        elif r["status"] == "unknown":
+            print(c(f"  [?] {r['site']:28} could not check ({r['reason']})", "33"))
+    print("\n  A match means the username is taken on that site, not that it is the same person.\n")
+    return 0
+
+
 def main(argv=None) -> int:
     p = argparse.ArgumentParser(prog="domainscope", description="Passive domain reconnaissance.")
-    p.add_argument("domain", help="target domain, e.g. example.com")
+    p.add_argument("domain", nargs="?", help="target domain, e.g. example.com")
+    p.add_argument("-u", "--username", help="instead of a domain: check which sites have a profile with this username")
     p.add_argument("-m", "--modules", default=",".join(MODULES),
                    help=f"comma-separated modules (default: all): {', '.join(MODULES)}")
     p.add_argument("-j", "--json", action="store_true", help="print JSON instead of a report")
     p.add_argument("-o", "--output", help="also save JSON results to this file")
     p.add_argument("-V", "--version", action="version", version=f"%(prog)s {__version__}")
     args = p.parse_args(argv)
+
+    if args.username:
+        return run_username(args)
+    if not args.domain:
+        p.error("give a domain, or use -u USERNAME")
 
     domain = args.domain.lower().strip().removeprefix("https://").removeprefix("http://").split("/")[0]
     modules = [m.strip() for m in args.modules.split(",") if m.strip()]
