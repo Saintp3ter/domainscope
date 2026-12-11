@@ -8,6 +8,8 @@ Passive domain reconnaissance from the command line. Give it a domain and it col
 | `rdap` | Registrar, creation/expiry dates, status, nameservers | RDAP (modern WHOIS) |
 | `subdomains` | Subdomains seen in issued TLS certificates | Certificate Transparency (crt.sh) |
 | `headers` | Server banner, present/missing HTTP security headers | The site itself |
+| `tls` | Certificate subject, issuer, expiry (days left), SANs, TLS version | TLS handshake on port 443 |
+| `email` | SPF and DMARC records, with spoofing risks flagged | DNS TXT records |
 
 - **Pure Python standard library.** No dependencies required.
 - **Passive.** Only public lookups and a single normal HTTPS request; no scanning or brute forcing.
@@ -68,6 +70,16 @@ python domainscope.py example.com -o results.json      # save JSON
   status: 200   server: cloudflare
   - strict-transport-security (missing)
   - content-security-policy (missing)
+
+[tls]
+  subject: example.com   issuer: SSL Corporation   protocol: TLSv1.3
+  expires: Feb 22 23:53:08 2027 GMT (73 days left)
+  SANs: *.example.com, example.com
+
+[email]
+  SPF:   v=spf1 -all
+  DMARC: v=DMARC1;p=reject;sp=reject;adkim=s;aspf=s
+  no issues found
 ```
 
 ## Notes
@@ -77,8 +89,9 @@ python domainscope.py example.com -o results.json      # save JSON
 
 ## Roadmap
 
-- [ ] TLS certificate details (issuer, expiry, SANs)
-- [ ] Email security checks (SPF / DMARC / DKIM analysis)
+- [x] TLS certificate details (issuer, expiry, SANs)
+- [x] Email security checks (SPF / DMARC)
+- [ ] DKIM selector discovery
 - [ ] Technology fingerprinting
 - [ ] Resolve discovered subdomains and flag dangling CNAMEs
 - [ ] Markdown/HTML report export

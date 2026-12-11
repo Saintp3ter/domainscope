@@ -15,12 +15,15 @@ from __future__ import annotations
 import argparse
 import json
 import re
+import socket
+import ssl
 import sys
 import time
 import urllib.error
 import urllib.parse
 import urllib.request
 from concurrent.futures import ThreadPoolExecutor
+from datetime import datetime, timezone
 
 try:  # optional: use the OS certificate store (fixes TLS errors on some Windows setups)
     import truststore
@@ -29,7 +32,7 @@ try:  # optional: use the OS certificate store (fixes TLS errors on some Windows
 except ImportError:
     pass
 
-__version__ = "0.1.0"
+__version__ = "0.2.0"
 
 UA = f"domainscope/{__version__}"
 TIMEOUT = 20
@@ -124,7 +127,58 @@ def http_headers(domain: str) -> dict:
     }
 
 
-MODULES = {"dns": dns_records, "rdap": rdap, "subdomains": subdomains, "headers": http_headers}
+def tls_cert(domain: str) -> dict:
+    ctx = ssl.create_default_context()
+    with socket.create_connection((domain, 443), timeout=TIMEOUT) as sock:
+        with ctx.wrap_socket(sock, server_hostname=domain) as tls:
+            cert = tls.getpeercert()
+            version = tls.version()
+    flat = lambda rdns: {k: v for rdn in rdns for k, v in rdn}  # noqa: E731
+    expires = datetime.fromtimestamp(ssl.cert_time_to_seconds(cert["notAfter"]), timezone.utc)
+    days_left = (expires - datetime.now(timezone.utc)).days
+    return {
+        "subject": flat(cert.get("subject", ())).get("commonName"),
+        "issuer": flat(cert.get("issuer", ())).get("organizationName"),
+        "valid_from": cert.get("notBefore"),
+        "expires": cert.get("notAfter"),
+        "days_left": days_left,
+        "protocol": version,
+        "sans": sorted(v for k, v in cert.get("subjectAltName", ()) if k == "DNS"),
+    }
+
+
+def _txt(name: str) -> list[str]:
+    q = urllib.parse.urlencode({"name": name, "type": "TXT"})
+    data = json.loads(fetch(f"https://cloudflare-dns.com/dns-query?{q}", accept="application/dns-json")[2])
+    return [a["data"].replace('" "', "").strip('"') for a in data.get("Answer", []) if a.get("type") == 16]
+
+
+def email_security(domain: str) -> dict:
+    spf = [r for r in _txt(domain) if r.lower().startswith("v=spf1")]
+    dmarc = [r for r in _txt(f"_dmarc.{domain}") if r.lower().startswith("v=dmarc1")]
+    issues = []
+    if not spf:
+        issues.append("no SPF record: anyone can spoof mail from this domain")
+    elif len(spf) > 1:
+        issues.append("multiple SPF records (invalid, receivers may ignore all of them)")
+    elif spf[0].rstrip().endswith("+all"):
+        issues.append("SPF ends in +all: authorises every server on the internet")
+    elif spf[0].rstrip().endswith("?all"):
+        issues.append("SPF ends in ?all (neutral): gives no protection")
+    policy = None
+    if not dmarc:
+        issues.append("no DMARC record: spoofed mail is not rejected or reported")
+    else:
+        tags = dict(t.strip().split("=", 1) for t in dmarc[0].split(";") if "=" in t)
+        policy = tags.get("p", "").lower()
+        if policy == "none":
+            issues.append("DMARC policy is p=none: monitoring only, spoofed mail is still delivered")
+    return {"spf": spf[0] if spf else None, "dmarc": dmarc[0] if dmarc else None,
+            "dmarc_policy": policy, "issues": issues}
+
+
+MODULES = {"dns": dns_records, "rdap": rdap, "subdomains": subdomains, "headers": http_headers,
+           "tls": tls_cert, "email": email_security}
 
 
 # --- output ------------------------------------------------------------------
@@ -149,6 +203,18 @@ def print_report(domain: str, results: dict) -> None:
                 print(c(f"  + {h}: {v[:80]}", "32"))
             for h in data["missing"]:
                 print(c(f"  - {h} (missing)", "31"))
+        elif name == "tls":
+            colour = "32" if data["days_left"] > 30 else "31"
+            print(f"  subject: {data['subject']}   issuer: {data['issuer']}   protocol: {data['protocol']}")
+            print(c(f"  expires: {data['expires']} ({data['days_left']} days left)", colour))
+            print(f"  SANs: {', '.join(data['sans'])}")
+        elif name == "email":
+            print(f"  SPF:   {data['spf'] or c('none', '31')}")
+            print(f"  DMARC: {data['dmarc'] or c('none', '31')}")
+            for issue in data["issues"]:
+                print(c(f"  ! {issue}", "31"))
+            if not data["issues"]:
+                print(c("  no issues found", "32"))
         else:
             for k, v in data.items():
                 if isinstance(v, list):
