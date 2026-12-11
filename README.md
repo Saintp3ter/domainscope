@@ -16,15 +16,39 @@ Passive domain reconnaissance from the command line. Give it a domain and it col
 - **Fast.** Modules and DNS queries run in parallel.
 - **Scriptable.** Use `--json` to print JSON or `-o file.json` to save it.
 
-## Install
+## Install & run
 
-```bash
+Requires **Python 3.9+**. No packages to install.
+
+### Windows (Command Prompt or PowerShell)
+
+1. Install Python from [python.org](https://www.python.org/downloads/) and tick **"Add python.exe to PATH"** during setup.
+2. Get the code, either with git or by downloading the ZIP (green **Code** button → **Download ZIP**, then extract it).
+
+```cmd
 git clone https://github.com/Saintp3ter/domainscope.git
 cd domainscope
 python domainscope.py example.com
+python domainscope.py -u yourname
 ```
 
-Requires Python 3.9+. If you get `CERTIFICATE_VERIFY_FAILED` errors (common on Windows), install the optional `truststore` package so Python uses your OS certificate store:
+If `python` isn't recognised, try `py domainscope.py example.com`.
+
+### Linux / macOS (Terminal)
+
+```bash
+sudo apt install python3 git        # Debian/Ubuntu/Kali, if not already installed
+git clone https://github.com/Saintp3ter/domainscope.git
+cd domainscope
+python3 domainscope.py example.com
+python3 domainscope.py -u yourname
+```
+
+Optionally make it executable: `chmod +x domainscope.py` then `./domainscope.py example.com`.
+
+### Troubleshooting
+
+Requires Python 3.9+ (`python --version` / `python3 --version`). If you get `CERTIFICATE_VERIFY_FAILED` errors (common on Windows), install the optional `truststore` package so Python uses your OS certificate store:
 
 ```bash
 pip install truststore
