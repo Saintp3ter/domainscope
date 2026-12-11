@@ -7,6 +7,8 @@ Each site has a detection rule:
   status          found on HTTP 200, not found on 404/410 (status+400: 400 also = not found)
   absent:<text>   found on 200 unless <text> is in the body
   present:<text>  found on 200 only if <text> is in the body
+  title_has:<t>   found if the page <title> contains <t>
+  title_not:<t>   found if the page <title> is anything other than the generic <t>
 Anything else (403, 429, timeouts, bot walls) is reported as "unknown", never guessed.
 """
 from __future__ import annotations
@@ -22,6 +24,13 @@ TIMEOUT = 15
 
 # name: (profile url shown to user, check url, rule)
 SITES = {
+    "Instagram": ("https://www.instagram.com/{}/", "https://www.instagram.com/{}/", "title_has:&#064;"),
+    "Threads": ("https://www.threads.net/@{}", "https://www.threads.net/@{}", "title_has:&#064;"),
+    "X (Twitter)": ("https://x.com/{}", "https://x.com/{}", "status"),
+    "YouTube": ("https://www.youtube.com/@{}", "https://www.youtube.com/@{}", "status"),
+    "Snapchat": ("https://www.snapchat.com/add/{}", "https://www.snapchat.com/add/{}", "status"),
+    "Facebook": ("https://www.facebook.com/{}", "https://www.facebook.com/{}", "title_not:Facebook"),
+    "Twitch": ("https://www.twitch.tv/{}", "https://www.twitch.tv/{}", "title_not:Twitch"),
     "GitHub": ("https://github.com/{}", "https://api.github.com/users/{}", "status"),
     "GitLab": ("https://gitlab.com/{}", "https://gitlab.com/api/v4/users?username={}", "present:\"username\""),
     "Codeberg": ("https://codeberg.org/{}", "https://codeberg.org/api/v1/users/{}", "status"),
@@ -67,7 +76,7 @@ def check_site(name: str, username: str) -> dict:
     req = urllib.request.Request(url.format(u), headers={"User-Agent": UA, "Accept": "*/*"})
     try:
         with urllib.request.urlopen(req, timeout=TIMEOUT) as resp:
-            status, body = resp.status, resp.read(200_000).decode("utf-8", "replace")
+            status, body = resp.status, resp.read(500_000).decode("utf-8", "replace")
     except urllib.error.HTTPError as e:
         status, body = e.code, ""
     except Exception as e:  # noqa: BLE001
@@ -85,6 +94,13 @@ def check_site(name: str, username: str) -> dict:
             found = body.strip() != "null"
         else:  # compare against raw and whitespace-free body (compact vs pretty JSON)
             found = needle not in body and needle not in re.sub(r"\s", "", body)
+    elif rule.startswith("title_"):
+        m = re.search(r"<title[^>]*>(.*?)</title>", body, re.S)
+        title = m.group(1).strip() if m else ""
+        if not title:  # bot wall or JS-only page: no signal either way
+            return {**result, "status": "unknown", "reason": "no page title"}
+        kind, text = rule.split(":", 1)
+        found = text in title if kind == "title_has" else title != text
     else:
         found = rule[8:] in body
     return {**result, "status": "found" if found else "not found"}

@@ -45,7 +45,7 @@ python domainscope.py example.com -o results.json      # save JSON
 
 ### Username footprint
 
-Check which of 26 sites (GitHub, GitLab, Docker Hub, Hugging Face, Kaggle, Steam, Telegram, Mastodon, Bluesky, Hacker News, Wikipedia and more) have a profile with a given username:
+Check which of 33 sites have a profile with a given username, including **Instagram, X (Twitter), Facebook, YouTube, Threads, Snapchat, Twitch**, Telegram, Steam, GitHub, GitLab, Docker Hub, Hugging Face, Kaggle, Mastodon, Bluesky, Hacker News, Wikipedia and more:
 
 ```bash
 python domainscope.py -u yourname
@@ -54,13 +54,17 @@ python domainscope.py -u yourname -j      # JSON
 
 ```
 == username footprint: Saintp3ter ==
-  checked 26 sites, found on 2
+  checked 33 sites, found on 4
 
+  [+] Facebook                     https://www.facebook.com/Saintp3ter
   [+] GitHub                       https://github.com/Saintp3ter
   [+] Replit                       https://replit.com/@Saintp3ter
+  [+] X (Twitter)                  https://x.com/Saintp3ter
 ```
 
 Useful for auditing your own online footprint, protecting a brand handle, or picking a username that's free everywhere. It only reports whether a profile **exists** and links to it: it does not scrape profile content or collect personal data. A match means the name is taken on that site, not that it belongs to the same person. Sites that block automated checks are reported as "could not check" rather than guessed. Each site's check was verified against a known existing account and a random non-existent one.
+
+Not supported: TikTok and Pinterest (they return the same page whether or not a user exists) and LinkedIn and Reddit (they block automated requests). domainscope uses plain public requests only and does not try to get around bot protection, so these are left out rather than guessed. Big platforms may also rate-limit you after many checks; those results show as "could not check".
 
 ### Example output
 
