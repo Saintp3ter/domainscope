@@ -90,6 +90,30 @@ Maps an organisation's public attack surface the way a pentest or bug-bounty rec
 
 domainscope builds the search links but never scrapes search engines itself: that would break their terms of service and get blocked. You open the links in your browser.
 
+### nmap import + CVE lookup
+
+domainscope doesn't scan. Run nmap yourself, **only against systems you own or have written permission to test**, then let domainscope turn the results into a vulnerability summary:
+
+```bash
+nmap -sV -oX scan.xml target.example.com     # -sV (version detection) is required for CVE matching
+python3 domainscope.py --import-nmap scan.xml
+python3 domainscope.py --import-nmap scan.xml -o findings.json   # save results as JSON
+python3 domainscope.py --import-nmap scan.xml --no-cve           # just list ports/services, offline
+```
+
+```
+[192.0.2.10 (test.example)]  3 open ports
+  80/tcp  http         Apache httpd 2.4.49
+      88 known CVEs for cpe:2.3:a:apache:http_server:2.4.49 (top 10 by severity)
+      CVE-2021-41773    9.8 CRITICAL A flaw was found in a change made to path normalization in Apache HTTP Server 2.4.49...
+      CVE-2021-42013    9.8 CRITICAL It was found that the fix for CVE-2021-41773 in Apache HTTP Server 2.4.50 was insufficient...
+```
+
+- CVE data comes from the **NIST National Vulnerability Database (NVD)**.
+- Each CVE is checked against its **actual affected version ranges**, so you only see CVEs that cover the exact version nmap detected.
+- NVD allows about 5 requests per 30 seconds without a key, so lookups are paced automatically. A free [NVD API key](https://nvd.nist.gov/developers/request-an-api-key) speeds this up: `export NVD_API_KEY=your-key` (Linux) or `set NVD_API_KEY=your-key` (Windows).
+- **Confirm before reporting.** Matches are based on the version number only. Linux distributions often backport security fixes without changing it, so a match is a lead to verify, not proof the host is vulnerable.
+
 ### Self-check: clean up your own footprint
 
 ```bash
@@ -183,6 +207,7 @@ GitHub Actions runs the tests on Linux, Windows and macOS (Python 3.10 and 3.13,
 - [x] Organisation recon (security.txt, robots.txt, Wayback, GitHub, search dorks)
 - [x] Self-check / footprint clean-up helper
 - [x] CI on Linux, Windows and macOS
+- [x] nmap XML import with NVD CVE lookup
 - [ ] Technology fingerprinting
 - [ ] Resolve discovered subdomains and flag dangling CNAMEs
 - [ ] Markdown/HTML report export

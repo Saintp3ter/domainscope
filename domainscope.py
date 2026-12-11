@@ -32,7 +32,7 @@ try:  # optional: use the OS certificate store (fixes TLS errors on some Windows
 except ImportError:
     pass
 
-__version__ = "0.4.0"
+__version__ = "0.5.0"
 
 UA = f"domainscope/{__version__}"
 TIMEOUT = 20
@@ -327,6 +327,50 @@ def run_username(args) -> int:
     return 0
 
 
+def run_nmap_import(args) -> int:
+    from nmapimport import import_nmap
+
+    try:
+        report = import_nmap(args.import_nmap, cve_lookup=not args.no_cve,
+                             progress=None if args.json else lambda m: print(c(f"  {m}", "2"), file=sys.stderr))
+    except (OSError, ValueError, Exception) as e:  # noqa: BLE001
+        print(f"error: could not read nmap XML: {e}", file=sys.stderr)
+        return 2
+    if args.output:
+        with open(args.output, "w", encoding="utf-8") as f:
+            json.dump(report, f, indent=2)
+    if args.json:
+        print(json.dumps(report, indent=2))
+        return 0
+
+    sev_colour = {"CRITICAL": "1;31", "HIGH": "31", "MEDIUM": "33", "LOW": "32"}
+    print(c(f"\n== nmap import: {report['source']} ==", "1;36"))
+    for host in report["hosts"]:
+        name = f" ({', '.join(host['hostnames'])})" if host["hostnames"] else ""
+        print(c(f"\n[{host['address']}{name}]  {len(host['ports'])} open ports", "1;33"))
+        for p in host["ports"]:
+            label = " ".join(x for x in (p["product"], p["version"]) if x) or "version unknown"
+            print(f"  {p['port']}/{p['protocol']:<4} {p['service'] or '?':<12} {label}")
+            v = p["vulns"]
+            if not v:
+                continue
+            if "skipped" in v:
+                print(c(f"      CVEs: skipped ({v['skipped']})", "2"))
+            elif "error" in v:
+                print(c(f"      CVEs: lookup failed ({v['error']})", "31"))
+            elif not v["top"]:
+                print(c("      CVEs: none known in NVD for this version", "32"))
+            else:
+                print(f"      {v['total']} known CVEs for {v['cpe']}" +
+                      (f" (top {len(v['top'])} by severity)" if v["total"] > len(v["top"]) else ""))
+                for cve in v["top"]:
+                    print(c(f"      {cve['id']:<16} {cve['score']:>4} {cve['severity']:<8}", sev_colour.get(cve["severity"], "0"))
+                          + f" {cve['summary']}")
+    print("\n  Known CVEs match the reported version only. Distros often backport fixes without")
+    print("  changing the version number, so confirm each finding before reporting it.\n")
+    return 0
+
+
 def print_self_check(found: list[dict] | None = None) -> None:
     from selfcheck import GENERAL, PRIVACY, TIPS
 
@@ -357,11 +401,16 @@ def main(argv=None) -> int:
     p.add_argument("--self-check", action="store_true",
                    help="show official tools to find and remove your own data (add -u to include "
                         "privacy links for accounts found)")
+    p.add_argument("--import-nmap", metavar="FILE",
+                   help="read an nmap XML scan (nmap -sV -oX FILE target) and list known CVEs per service")
+    p.add_argument("--no-cve", action="store_true", help="with --import-nmap: skip the NVD CVE lookup")
     p.add_argument("-j", "--json", action="store_true", help="print JSON instead of a report")
     p.add_argument("-o", "--output", help="also save JSON results to this file")
     p.add_argument("-V", "--version", action="version", version=f"%(prog)s {__version__}")
     args = p.parse_args(argv)
 
+    if args.import_nmap:
+        return run_nmap_import(args)
     if args.username:
         return run_username(args)
     if args.self_check and not args.domain:
