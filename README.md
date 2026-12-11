@@ -1,5 +1,9 @@
 # domainscope
 
+[![CI](https://github.com/Saintp3ter/domainscope/actions/workflows/ci.yml/badge.svg)](https://github.com/Saintp3ter/domainscope/actions/workflows/ci.yml)
+![Python 3.9+](https://img.shields.io/badge/python-3.9%2B-blue)
+![Platforms](https://img.shields.io/badge/platform-linux%20%7C%20windows%20%7C%20macos-lightgrey)
+
 Passive domain reconnaissance from the command line. Give it a domain and it collects public information in seconds:
 
 | Module | What it finds | Source |
@@ -10,6 +14,9 @@ Passive domain reconnaissance from the command line. Give it a domain and it col
 | `headers` | Server banner, present/missing HTTP security headers | The site itself |
 | `tls` | Certificate subject, issuer, expiry (days left), SANs, TLS version | TLS handshake on port 443 |
 | `email` | SPF and DMARC records, with spoofing risks flagged | DNS TXT records |
+| `org` *(opt-in)* | security.txt, robots.txt hidden paths, archive history, GitHub repos mentioning the domain, ready-made search dorks | Public files, Wayback Machine, GitHub API |
+
+The first six run by default. Add `org` with `-m org`, or run everything with `-m all`.
 
 - **Pure Python standard library.** No dependencies required.
 - **Passive.** Only public lookups and a single normal HTTPS request; no scanning or brute forcing.
@@ -66,6 +73,31 @@ python domainscope.py example.com -m dns,headers       # only some modules
 python domainscope.py example.com -j                   # JSON to stdout
 python domainscope.py example.com -o results.json      # save JSON
 ```
+
+### Organisation recon
+
+```bash
+python domainscope.py example.com -m org
+```
+
+Maps an organisation's public attack surface the way a pentest or bug-bounty recon phase does:
+
+- **security.txt**: where to report vulnerabilities (contact, bounty policy)
+- **robots.txt**: paths the site hides from crawlers, which often reveal admin or staging areas
+- **Wayback Machine**: how many years of the site are archived, with a link to browse old versions
+- **GitHub**: public repositories mentioning the domain (leaked configs and internal tools turn up here), plus a code-search link
+- **Search dorks**: ready-made Google/DuckDuckGo links for exposed documents, config/backup files, login pages, directory listings, paste-site mentions, job postings (which reveal the tech stack) and public Trello/Notion/Docs pages
+
+domainscope builds the search links but never scrapes search engines itself: that would break their terms of service and get blocked. You open the links in your browser.
+
+### Self-check: clean up your own footprint
+
+```bash
+python domainscope.py --self-check                  # official removal & breach tools
+python domainscope.py -u yourname --self-check      # + privacy settings for each account found
+```
+
+Lists the official tools that only work on **your own** data, such as Google's *Results about you* (find and remove your phone, email and address from search) and Have I Been Pwned. It adds direct links to the privacy settings of every account the username scan finds, plus hardening tips.
 
 ### Username footprint
 
@@ -134,11 +166,23 @@ Not supported: TikTok and Pinterest (they return the same page whether or not a 
 - crt.sh is a free public service and is sometimes slow or overloaded; domainscope retries automatically. Very large domains may still time out.
 - Only use this tool on domains you own or are authorised to assess.
 
+## Tests
+
+```bash
+python -m unittest discover -s tests     # fast offline tests
+python tests/check_sites.py              # live: verifies every username-site rule still works
+```
+
+GitHub Actions runs the tests on Linux, Windows and macOS (Python 3.9 and 3.13) on every push. Every Monday it also re-checks all username-site rules, so a site that changes its pages gets flagged.
+
 ## Roadmap
 
 - [x] TLS certificate details (issuer, expiry, SANs)
 - [x] Email security checks (SPF / DMARC)
 - [ ] DKIM selector discovery
+- [x] Organisation recon (security.txt, robots.txt, Wayback, GitHub, search dorks)
+- [x] Self-check / footprint clean-up helper
+- [x] CI on Linux, Windows and macOS
 - [ ] Technology fingerprinting
 - [ ] Resolve discovered subdomains and flag dangling CNAMEs
 - [ ] Markdown/HTML report export

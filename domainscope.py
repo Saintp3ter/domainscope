@@ -32,7 +32,7 @@ try:  # optional: use the OS certificate store (fixes TLS errors on some Windows
 except ImportError:
     pass
 
-__version__ = "0.3.0"
+__version__ = "0.4.0"
 
 UA = f"domainscope/{__version__}"
 TIMEOUT = 20
@@ -177,8 +177,15 @@ def email_security(domain: str) -> dict:
             "dmarc_policy": policy, "issues": issues}
 
 
+def org_module(domain: str) -> dict:
+    from org import org_recon
+
+    return org_recon(domain)
+
+
 MODULES = {"dns": dns_records, "rdap": rdap, "subdomains": subdomains, "headers": http_headers,
-           "tls": tls_cert, "email": email_security}
+           "tls": tls_cert, "email": email_security, "org": org_module}
+DEFAULT_MODULES = ["dns", "rdap", "subdomains", "headers", "tls", "email"]  # org is opt-in (long output)
 
 
 # --- output ------------------------------------------------------------------
@@ -208,6 +215,8 @@ def print_report(domain: str, results: dict) -> None:
             print(f"  subject: {data['subject']}   issuer: {data['issuer']}   protocol: {data['protocol']}")
             print(c(f"  expires: {data['expires']} ({data['days_left']} days left)", colour))
             print(f"  SANs: {', '.join(data['sans'])}")
+        elif name == "org":
+            print_org(data)
         elif name == "email":
             print(f"  SPF:   {data['spf'] or c('none', '31')}")
             print(f"  DMARC: {data['dmarc'] or c('none', '31')}")
@@ -224,6 +233,58 @@ def print_report(domain: str, results: dict) -> None:
                 else:
                     print(f"  {k}: {v}")
     print()
+
+
+def print_org(data: dict) -> None:
+    def err(section):
+        if isinstance(section, dict) and "error" in section:
+            print(c(f"    error: {section['error']}", "31"))
+            return True
+        return False
+
+    st = data["security_txt"]
+    print("  security.txt:")
+    if not err(st):
+        if st:
+            print(c(f"    {st['url']}", "32"))
+            for contact in st["contact"]:
+                print(f"    contact: {contact}")
+            for policy in st["policy"]:
+                print(f"    policy:  {policy}")
+        else:
+            print("    none published")
+
+    rb = data["robots"]
+    print("  robots.txt:")
+    if not err(rb):
+        if not rb["present"]:
+            print("    none")
+        else:
+            print(f"    {rb['disallowed_total']} disallowed paths" +
+                  (" (first 25 shown, all in JSON output)" if rb["disallowed_total"] > 25 else ""))
+            for path in rb["disallowed"][:25]:
+                print(f"    - {path}")
+            for sm in rb["sitemaps"]:
+                print(f"    sitemap: {sm}")
+
+    wb = data["wayback"]
+    print("  Wayback Machine:")
+    if not err(wb):
+        print(f"    archived {wb['first_seen']}-{wb['last_seen']} ({wb['years_archived']} years)  {wb['browse']}")
+
+    gh = data["github"]
+    print("  GitHub repos mentioning the domain:")
+    if not err(gh):
+        print(f"    {gh['total']} found" + (" (top 15 shown)" if gh["total"] > 15 else ""))
+        for r in gh["repos"]:
+            print(f"    - {r['name']:45} {r['stars']:>6} stars  {r['url']}")
+        print(f"    code search: {gh['code_search']}")
+
+    print("  Search links (open in your browser):")
+    for label, link in data["search_links"].items():
+        print(c(f"    {label}", "1"))
+        print(f"      {link['query']}")
+        print(f"      {link['google']}")
 
 
 def run(domain: str, modules: list[str]) -> dict:
@@ -261,15 +322,41 @@ def run_username(args) -> int:
         elif r["status"] == "unknown":
             print(c(f"  [?] {r['site']:28} could not check ({r['reason']})", "33"))
     print("\n  A match means the username is taken on that site, not that it is the same person.\n")
+    if args.self_check:
+        print_self_check(found)
     return 0
+
+
+def print_self_check(found: list[dict] | None = None) -> None:
+    from selfcheck import GENERAL, PRIVACY, TIPS
+
+    print(c("\n== self-check: clean up your own footprint ==", "1;36"))
+    print("  These official tools only work on your own data (each one verifies it's you).\n")
+    for name, url, what in GENERAL:
+        print(c(f"  {name}", "1"))
+        print(f"    {url}")
+        print(f"    {what}")
+    if found:
+        print(c("\n  Privacy settings for the accounts found above (if they're yours):", "1"))
+        for r in found:
+            if r["site"] in PRIVACY:
+                print(f"    {r['site']:28} {PRIVACY[r['site']]}")
+    print(c("\n  Tips:", "1"))
+    for tip in TIPS:
+        print(f"    - {tip}")
+    print()
 
 
 def main(argv=None) -> int:
     p = argparse.ArgumentParser(prog="domainscope", description="Passive domain reconnaissance.")
     p.add_argument("domain", nargs="?", help="target domain, e.g. example.com")
     p.add_argument("-u", "--username", help="instead of a domain: check which sites have a profile with this username")
-    p.add_argument("-m", "--modules", default=",".join(MODULES),
-                   help=f"comma-separated modules (default: all): {', '.join(MODULES)}")
+    p.add_argument("-m", "--modules", default=",".join(DEFAULT_MODULES),
+                   help=f"comma-separated modules, or 'all' (default: {','.join(DEFAULT_MODULES)}). "
+                        f"Available: {', '.join(MODULES)}")
+    p.add_argument("--self-check", action="store_true",
+                   help="show official tools to find and remove your own data (add -u to include "
+                        "privacy links for accounts found)")
     p.add_argument("-j", "--json", action="store_true", help="print JSON instead of a report")
     p.add_argument("-o", "--output", help="also save JSON results to this file")
     p.add_argument("-V", "--version", action="version", version=f"%(prog)s {__version__}")
@@ -277,11 +364,14 @@ def main(argv=None) -> int:
 
     if args.username:
         return run_username(args)
+    if args.self_check and not args.domain:
+        print_self_check()
+        return 0
     if not args.domain:
-        p.error("give a domain, or use -u USERNAME")
+        p.error("give a domain, or use -u USERNAME or --self-check")
 
     domain = args.domain.lower().strip().removeprefix("https://").removeprefix("http://").split("/")[0]
-    modules = [m.strip() for m in args.modules.split(",") if m.strip()]
+    modules = list(MODULES) if args.modules == "all" else [m.strip() for m in args.modules.split(",") if m.strip()]
     bad = [m for m in modules if m not in MODULES]
     if bad:
         p.error(f"unknown module(s): {', '.join(bad)}")
