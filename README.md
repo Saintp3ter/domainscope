@@ -3,6 +3,11 @@
 [![CI](https://github.com/Saintp3ter/domainscope/actions/workflows/ci.yml/badge.svg)](https://github.com/Saintp3ter/domainscope/actions/workflows/ci.yml)
 ![Python 3.9+](https://img.shields.io/badge/python-3.9%2B-blue)
 ![Platforms](https://img.shields.io/badge/platform-linux%20%7C%20windows%20%7C%20macos-lightgrey)
+[![Release](https://img.shields.io/github/v/release/Saintp3ter/domainscope)](https://github.com/Saintp3ter/domainscope/releases)
+![License: MIT](https://img.shields.io/badge/license-MIT-green)
+
+<!-- Demo: record with `bash docs/record-demo.sh`, commit docs/demo.gif, then uncomment the next line -->
+<!-- ![domainscope demo](docs/demo.gif) -->
 
 Passive domain reconnaissance from the command line. Give it a domain and it collects public information in seconds:
 
@@ -25,7 +30,23 @@ The first six run by default. Add `org` with `-m org`, or run everything with `-
 
 ## Install & run
 
-Requires **Python 3.9+**. No packages to install.
+Requires **Python 3.9+**. No other packages needed.
+
+### Option 1: install as a command (recommended)
+
+With [pipx](https://pipx.pypa.io/) (`sudo apt install pipx` on Kali/Debian, `pip install pipx` elsewhere):
+
+```bash
+pipx install git+https://github.com/Saintp3ter/domainscope.git
+domainscope example.com
+domainscope -u yourname
+```
+
+Update later with `pipx upgrade domainscope`. You can also use `python -m domainscope ...` after a plain `pip install`.
+
+### Option 2: run straight from a clone
+
+No install step: clone the repo and run the script, as below.
 
 ### Windows (Command Prompt or PowerShell)
 
@@ -211,6 +232,10 @@ GitHub Actions runs the tests on Linux, Windows and macOS (Python 3.10 and 3.13,
 - [ ] Technology fingerprinting
 - [ ] Resolve discovered subdomains and flag dangling CNAMEs
 - [ ] Markdown/HTML report export
+
+## Contributing & security
+
+See [CONTRIBUTING.md](CONTRIBUTING.md) to add a site or feature, [SECURITY.md](SECURITY.md) to report a vulnerability in domainscope, and [CHANGELOG.md](CHANGELOG.md) for release history.
 
 ## License
 

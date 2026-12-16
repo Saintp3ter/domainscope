@@ -1,0 +1,39 @@
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "domainscope"
+dynamic = ["version"]
+description = "Passive domain recon, username footprint and nmap-to-CVE analysis. Pure Python stdlib."
+readme = "README.md"
+requires-python = ">=3.9"
+license = { text = "MIT" }
+authors = [{ name = "Peter Okiti" }]
+keywords = ["osint", "recon", "cybersecurity", "dns", "nmap", "cve", "security"]
+classifiers = [
+    "Development Status :: 4 - Beta",
+    "Environment :: Console",
+    "Intended Audience :: Information Technology",
+    "License :: OSI Approved :: MIT License",
+    "Operating System :: OS Independent",
+    "Programming Language :: Python :: 3",
+    "Topic :: Security",
+]
+
+[project.optional-dependencies]
+truststore = ["truststore"]  # use the OS certificate store (helps on some Windows setups)
+
+[project.scripts]
+domainscope = "domainscope.cli:main"
+
+[project.urls]
+Homepage = "https://github.com/Saintp3ter/domainscope"
+Issues = "https://github.com/Saintp3ter/domainscope/issues"
+Changelog = "https://github.com/Saintp3ter/domainscope/blob/main/CHANGELOG.md"
+
+[tool.setuptools.dynamic]
+version = { attr = "domainscope.cli.__version__" }
+
+[tool.setuptools.packages.find]
+where = ["src"]
