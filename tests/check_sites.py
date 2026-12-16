@@ -9,14 +9,14 @@ Run: python tests/check_sites.py
 import os
 import sys
 
-sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
+sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "src"))
 try:
     import truststore
     truststore.inject_into_ssl()
 except ImportError:
     pass
 
-from usernames import SITES, check_site  # noqa: E402
+from domainscope.usernames import SITES, check_site  # noqa: E402
 
 KNOWN = {
     "Instagram": "nasa", "Threads": "nasa", "X (Twitter)": "nasa", "YouTube": "nasa",
