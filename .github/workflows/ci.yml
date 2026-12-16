@@ -26,10 +26,15 @@ jobs:
           python-version: ${{ matrix.python }}
       - name: Unit tests (offline)
         run: python -m unittest discover -s tests -v
-      - name: Smoke test (live)
+      - name: Smoke test (live, from clone)
         run: |
           python domainscope.py -V
           python domainscope.py example.com -m dns,rdap,tls,email
+      - name: Install as package and run the command
+        run: |
+          python -m pip install .
+          domainscope -V
+          python -m domainscope --import-nmap tests/sample_nmap.xml --no-cve
 
   site-rules:
     name: Username site rules (live)
